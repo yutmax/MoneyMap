@@ -124,6 +124,7 @@ export function ReconciliationPage() {
                   size="small"
                   variant={drafts[row.accountId] ? 'primary' : 'secondary'}
                   disabled={!drafts[row.accountId]}
+                  loading={create.isPending && create.variables.accountId === row.accountId}
                   onClick={() => check(row.accountId)}
                 >
                   {t('reconciliation.check')}
@@ -183,6 +184,7 @@ export function ReconciliationPage() {
                     <Button
                       variant="secondary"
                       size="small"
+                      loading={correct.isPending && correct.variables === snapshot.id}
                       onClick={() =>
                         correct.mutate(snapshot.id, {
                           onSuccess: () => toast.success(t('reconciliation.corrected')),

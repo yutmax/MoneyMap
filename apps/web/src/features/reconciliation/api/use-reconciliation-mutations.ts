@@ -5,22 +5,17 @@ import type {
   UpdateReminderInput,
 } from '@moneymap/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { accountKeys } from '@/entities/account';
 import { reconciliationKeys } from '@/entities/reconciliation';
-import { transactionKeys } from '@/entities/transaction';
 import { api } from '@/shared/api';
 
 /**
- * Корректировка — обычная операция, поэтому после неё устаревают и баланс
- * счёта, и лента операций, и сам экран сверки: расчётный остаток после
- * корректировки другой.
+ * Корректировка — обычная операция, поэтому после неё устаревает всё, что от
+ * операций зависит: остатки, лента, сводный баланс, отчёты и сам экран сверки.
  */
 function useReconciliationInvalidation() {
   const queryClient = useQueryClient();
   return () => {
-    void queryClient.invalidateQueries({ queryKey: reconciliationKeys.all });
-    void queryClient.invalidateQueries({ queryKey: accountKeys.list });
-    void queryClient.invalidateQueries({ queryKey: transactionKeys.all });
+    void queryClient.invalidateQueries();
   };
 }
 

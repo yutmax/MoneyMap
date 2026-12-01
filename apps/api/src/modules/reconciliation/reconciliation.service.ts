@@ -11,7 +11,7 @@ import {
   type SnapshotResponse,
 } from '@moneymap/shared';
 import { and, desc, eq, isNull, ne, sql } from 'drizzle-orm';
-import type { Db } from '../../db/index.ts';
+import type { Db, DbExecutor } from '../../db/index.ts';
 import { accounts, balanceSnapshots, transactions, users } from '../../db/schema.ts';
 import { conflict, notFound } from '../../lib/errors.ts';
 import type { Scope } from '../../lib/scoping.ts';
@@ -97,6 +97,17 @@ export async function listReconciliation(db: Db, scope: Scope): Promise<Reconcil
   }));
 }
 
+/**
+ * Операция, которой закрыто расхождение, если она ещё существует.
+ *
+ * Удалили её — расхождение вернулось, и сверка снова открыта. Поэтому её id
+ * берётся из самой операции, а не из сверки: там он остаётся и после удаления.
+ */
+const liveCorrection = and(
+  eq(transactions.id, balanceSnapshots.correctionId),
+  isNull(transactions.deletedAt),
+);
+
 const selection = {
   id: balanceSnapshots.id,
   accountId: balanceSnapshots.accountId,
@@ -106,7 +117,7 @@ const selection = {
   reportedAmount: balanceSnapshots.reportedAmount,
   computedAmount: balanceSnapshots.computedAmount,
   note: balanceSnapshots.note,
-  correctionId: balanceSnapshots.correctionId,
+  correctionId: transactions.id,
   createdAt: balanceSnapshots.createdAt,
 };
 
@@ -139,6 +150,7 @@ export async function listSnapshots(
     .select(selection)
     .from(balanceSnapshots)
     .innerJoin(accounts, eq(accounts.id, balanceSnapshots.accountId))
+    .leftJoin(transactions, liveCorrection)
     .where(
       and(
         eq(balanceSnapshots.userId, scope.ownerId),
@@ -153,11 +165,12 @@ export async function listSnapshots(
   return rows.map((row) => toResponse(row as never));
 }
 
-async function getSnapshot(db: Db, scope: Scope, id: string): Promise<SnapshotResponse> {
+async function getSnapshot(db: DbExecutor, scope: Scope, id: string): Promise<SnapshotResponse> {
   const [row] = await db
     .select(selection)
     .from(balanceSnapshots)
     .innerJoin(accounts, eq(accounts.id, balanceSnapshots.accountId))
+    .leftJoin(transactions, liveCorrection)
     .where(and(eq(balanceSnapshots.id, id), eq(balanceSnapshots.userId, scope.ownerId)))
     .limit(1);
 
@@ -172,6 +185,10 @@ async function getSnapshot(db: Db, scope: Scope, id: string): Promise<SnapshotRe
  * а переписывает первую: два разных ответа на вопрос «сколько было на счёте
  * в тот день» — это не история, а противоречие. Опечатку при вводе иначе
  * было бы нечем исправить.
+ *
+ * Вместе с суммами сбрасывается и корректировка: она закрывала прошлое
+ * расхождение и уже учтена в новом расчёте. С ней новое расхождение
+ * оказывалось «закрытым» с самого начала, и закрыть его было нечем.
  */
 export async function createSnapshot(
   db: Db,
@@ -203,6 +220,7 @@ export async function createSnapshot(
         reportedAmount: sql`excluded.reported_amount`,
         computedAmount: sql`excluded.computed_amount`,
         note: sql`excluded.note`,
+        correctionId: null,
         createdAt: sql`now()`,
       },
     })
@@ -221,6 +239,21 @@ export async function createSnapshot(
  * пусть и без подробностей.
  */
 export async function correctSnapshot(db: Db, scope: Scope, id: string): Promise<SnapshotResponse> {
+  return db.transaction(async (tx) => {
+    // Под блокировкой строки: «ещё не закрыта» — проверка и запись, и двойное
+    // нажатие кнопки проходило её дважды, создавая две операции на одно
+    // расхождение.
+    await tx
+      .select({ id: balanceSnapshots.id })
+      .from(balanceSnapshots)
+      .where(and(eq(balanceSnapshots.id, id), eq(balanceSnapshots.userId, scope.ownerId)))
+      .for('update');
+
+    return closeGap(tx, scope, id);
+  });
+}
+
+async function closeGap(db: DbExecutor, scope: Scope, id: string): Promise<SnapshotResponse> {
   const snapshot = await getSnapshot(db, scope, id);
 
   if (snapshot.correctionId) throw conflict('errors.snapshotCorrected');

@@ -97,6 +97,20 @@ function decodeCursor(cursor: string): { occurredOn: string; id: string } | null
   }
 }
 
+/**
+ * Примечание содержит текст, без учёта регистра.
+ *
+ * Сравнение явно идёт по ICU: база создана с локалью C, а в ней регистр есть
+ * только у латиницы, и «кафе» не находило «Кафе».
+ *
+ * %, _ и \ в запросе — обычные символы: без экранирования «100%» искало бы
+ * всё, что содержит «100».
+ */
+function noteContains(text: string): SQL {
+  const escaped = text.replace(/[\\%_]/g, '\\$&');
+  return ilike(sql`${transactions.note} collate "und-x-icu"`, `%${escaped}%`);
+}
+
 export async function listTransactions(
   db: Db,
   scope: Scope,
@@ -114,7 +128,7 @@ export async function listTransactions(
   if (query.kind) filters.push(eq(transactions.kind, query.kind));
   if (query.from) filters.push(gte(transactions.occurredOn, query.from));
   if (query.to) filters.push(lte(transactions.occurredOn, query.to));
-  if (query.search) filters.push(ilike(transactions.note, `%${query.search}%`));
+  if (query.search) filters.push(noteContains(query.search));
 
   if (query.cursor) {
     const position = decodeCursor(query.cursor);
