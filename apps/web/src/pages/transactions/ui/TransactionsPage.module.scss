@@ -137,6 +137,8 @@
 }
 
 .date {
+  // Пустое поле даты в Safari без своей ширины схлопывается в ноль.
+  min-inline-size: rem(110);
   min-block-size: rem(34);
   padding: 0 var(--space-xs) 0 0;
   font-size: var(--step--1);
