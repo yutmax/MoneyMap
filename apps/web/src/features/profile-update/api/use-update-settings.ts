@@ -10,6 +10,11 @@ export function useUpdateSettings() {
       const { user } = await api.patch<{ user: MeResponse }>('/auth/me', input);
       return user;
     },
-    onSuccess: (user) => queryClient.setQueryData(userKeys.me, user),
+    // В базовой валюте посчитаны сводный баланс, отчёты, лимиты и долги, от
+    // таймзоны зависит «сегодня» — после смены настроек устаревают все.
+    onSuccess: (user) => {
+      queryClient.setQueryData(userKeys.me, user);
+      void queryClient.invalidateQueries();
+    },
   });
 }

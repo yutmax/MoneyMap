@@ -1,7 +1,5 @@
 import type { ImportPreview, ImportResult, ImportRunInput } from '@moneymap/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { accountKeys } from '@/entities/account';
-import { transactionKeys } from '@/entities/transaction';
 import { api } from '@/shared/api';
 
 export function usePreviewCsv() {
@@ -20,10 +18,9 @@ export function useImportCsv() {
       const { result } = await api.post<{ result: ImportResult }>('/imports', input);
       return result;
     },
-    // Импорт меняет и ленту, и баланс счёта — обе выборки устарели.
+    // Импорт меняет ленту, остатки, сводный баланс, отчёты и лимиты.
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: transactionKeys.all });
-      void queryClient.invalidateQueries({ queryKey: accountKeys.list });
+      void queryClient.invalidateQueries();
     },
   });
 }

@@ -4,24 +4,19 @@ import type {
   UpdateRecurringRuleInput,
 } from '@moneymap/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { accountKeys } from '@/entities/account';
-import { recurringKeys } from '@/entities/recurring';
-import { transactionKeys } from '@/entities/transaction';
 import { api } from '@/shared/api';
 
 /**
  * После любого действия с правилом сбрасывается не только список правил.
  *
  * Создание правила, начинающегося сегодня, сразу создаёт операцию, а
- * подтверждение списания — тем более: баланс счёта и лента операций после
- * этого другие, и оставить их прежними на экране значит показать неправду.
+ * подтверждение списания — тем более: остатки, лента, сводный баланс и отчёты
+ * после этого другие, и оставить их прежними на экране значит показать неправду.
  */
 function useRecurringInvalidation() {
   const queryClient = useQueryClient();
   return () => {
-    void queryClient.invalidateQueries({ queryKey: recurringKeys.all });
-    void queryClient.invalidateQueries({ queryKey: accountKeys.list });
-    void queryClient.invalidateQueries({ queryKey: transactionKeys.all });
+    void queryClient.invalidateQueries();
   };
 }
 

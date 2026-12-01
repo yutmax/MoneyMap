@@ -1,6 +1,5 @@
 import type { AccountResponse, CreateAccountInput, UpdateAccountInput } from '@moneymap/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { accountKeys } from '@/entities/account';
 import { api } from '@/shared/api';
 
 export function useCreateAccount() {
@@ -10,7 +9,11 @@ export function useCreateAccount() {
       const { account } = await api.post<{ account: AccountResponse }>('/accounts', input);
       return account;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: accountKeys.list }),
+    // Счёт — слагаемое сводного баланса, графика и отчётов: вместе со списком
+    // счетов устаревают и они.
+    onSuccess: () => {
+      void queryClient.invalidateQueries();
+    },
   });
 }
 
@@ -21,7 +24,11 @@ export function useUpdateAccount() {
       const { account } = await api.patch<{ account: AccountResponse }>(`/accounts/${id}`, input);
       return account;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: accountKeys.list }),
+    // Счёт — слагаемое сводного баланса, графика и отчётов: вместе со списком
+    // счетов устаревают и они.
+    onSuccess: () => {
+      void queryClient.invalidateQueries();
+    },
   });
 }
 

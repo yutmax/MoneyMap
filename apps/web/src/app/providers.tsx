@@ -3,9 +3,10 @@ import { useState, type ReactNode } from 'react';
 import { useTheme } from '@/features/theme-switch';
 import { ApiError } from '@/shared/api';
 import { Toaster } from '@/shared/ui';
+import { resetOnUserChange } from './reset-on-user-change.ts';
 
 function createQueryClient(): QueryClient {
-  return new QueryClient({
+  const client = new QueryClient({
     defaultOptions: {
       queries: {
         // Данные считаются свежими 30 секунд: баланс не меняется сам,
@@ -26,6 +27,9 @@ function createQueryClient(): QueryClient {
       },
     },
   });
+
+  resetOnUserChange(client);
+  return client;
 }
 
 export function Providers({ children }: { children: ReactNode }) {

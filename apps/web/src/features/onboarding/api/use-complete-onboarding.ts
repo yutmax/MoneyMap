@@ -13,6 +13,12 @@ export function useCompleteOnboarding(): UseMutationResult<MeResponse, Error, On
     // Ответ уже содержит нового пользователя с onboardedAt — от этого поля
     // зависит гард маршрута, и лишний круг до сервера здесь означал бы
     // мигание экрана онбординга после успешной отправки.
-    onSuccess: (user) => queryClient.setQueryData(userKeys.me, user),
+    //
+    // Страница под окном уже загрузилась, но без базовой валюты: её числа
+    // посчитаны в валюте по умолчанию и обновляются вслед за выбором.
+    onSuccess: (user) => {
+      queryClient.setQueryData(userKeys.me, user);
+      void queryClient.invalidateQueries();
+    },
   });
 }
