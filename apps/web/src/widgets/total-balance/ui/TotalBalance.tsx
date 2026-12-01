@@ -1,10 +1,10 @@
 import { formatMoney, isNegative, isZero, subtract } from '@moneymap/shared';
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useCurrencies } from '@/entities/currency';
 import { useNetWorth, useSummary } from '@/entities/summary';
 import { useMe } from '@/entities/user';
 import { useT } from '@/shared/i18n';
-import { cx } from '@/shared/lib';
+import { cx, lazyPage } from '@/shared/lib';
 import { Icon, Select, Spinner } from '@/shared/ui';
 import styles from './TotalBalance.module.scss';
 
@@ -12,9 +12,7 @@ import styles from './TotalBalance.module.scss';
  * График подгружается отдельным кусочком: recharts весит заметно, и ждать
  * его ради первого экрана незачем — цифра баланса важнее линии под ней.
  */
-const NetWorthChart = lazy(() =>
-  import('./NetWorthChart.tsx').then((module) => ({ default: module.NetWorthChart })),
-);
+const NetWorthChart = lazyPage(async () => (await import('./NetWorthChart.tsx')).NetWorthChart);
 
 /**
  * Главный блок главной: сводный баланс, его изменение и линия за месяц (§8.6).

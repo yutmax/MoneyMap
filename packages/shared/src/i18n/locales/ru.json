@@ -1,7 +1,9 @@
 {
   "common": {
     "appName": "MoneyMap",
-    "loading": "Загрузка"
+    "loading": "Загрузка",
+    "pageFailed": "Не удалось загрузить страницу. Проверьте соединение и обновите её.",
+    "reload": "Обновить"
   },
   "validation": {
     "email": "Некорректный email",

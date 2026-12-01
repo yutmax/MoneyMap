@@ -43,6 +43,14 @@ http://{$SITE_HOST} {
 		reverse_proxy api:5000
 	}
 
+	# Файлы сборки — без фолбэка на index.html. С ним отсутствующий файл
+	# отдавался как 200 с HTML внутри, и вкладка, открытая до выката, вместо
+	# понятной ошибки получала «скрипт», который не выполняется.
+	handle /assets/* {
+		root * /srv/web
+		file_server
+	}
+
 	# Статика, собранная Vite. Отдельный Node-процесс для фронтенда не нужен (§4.3).
 	handle {
 		root * /srv/web
@@ -84,8 +92,26 @@ http://{$SITE_HOST} {
 
 	# Хешированные ассеты Vite можно кешировать навсегда — имя меняется
 	# вместе с содержимым.
-	@immutable path /assets/*
+	#
+	# Только существующие: иначе навсегда закешировался бы и ответ об
+	# отсутствии, и вернувшийся при откате файл браузер уже не увидел бы.
+	@immutable {
+		path /assets/*
+		file {
+			root /srv/web
+			try_files {path}
+		}
+	}
 	header @immutable Cache-Control "public, max-age=31536000, immutable"
+
+	@missing {
+		path /assets/*
+		not file {
+			root /srv/web
+			try_files {path}
+		}
+	}
+	header @missing Cache-Control "no-store"
 
 	# index.html, манифест и воркер кешировать нельзя: на старом index.html
 	# пользователь застрянет с устаревшими ссылками на ассеты, а старый

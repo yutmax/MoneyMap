@@ -1,6 +1,7 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { Outlet } from 'react-router';
 import { isOnboarded, useMe } from '@/entities/user';
+import { lazyPage } from '@/shared/lib';
 
 /**
  * Окно настройки грузится отдельным файлом и только тому, кому оно нужно.
@@ -9,9 +10,9 @@ import { isOnboarded, useMe } from '@/entities/user';
  * react-hook-form и схемы zod — вместе больше сотни килобайт. Встроенное в
  * каркас, оно ехало бы при каждом открытии приложения всем остальным.
  */
-const OnboardingModal = lazy(async () => ({
-  default: (await import('@/features/onboarding')).OnboardingModal,
-}));
+const OnboardingModal = lazyPage(
+  async () => (await import('@/features/onboarding')).OnboardingModal,
+);
 
 /**
  * Пускает в приложение и, если первичная настройка не пройдена, показывает

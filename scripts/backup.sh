@@ -6,6 +6,17 @@
 #
 #   docker compose -f compose.prod.yml run --rm -e BACKUP_ONCE=1 backup
 #
+# Восстановление (на сервере, из каталога с compose.prod.yml). Дамп снят с
+# --clean и накатывается поверх базы; api останавливается, чтобы никто не
+# писал в неё посреди восстановления:
+#
+#   set -a && . ./.env && set +a
+#   docker compose -f compose.prod.yml stop api
+#   gunzip -c backups/daily/daily-ГГГГММДД-ЧЧММСС.sql.gz \
+#     | docker compose -f compose.prod.yml exec -T postgres \
+#       psql -U "$POSTGRES_USER" -d "${POSTGRES_DB:-moneymap}" -v ON_ERROR_STOP=1
+#   docker compose -f compose.prod.yml start api
+#
 # Почему не cron: в alpine-образе postgres его нет, а ставить cron на хост
 # значит менять систему сервера мимо репозитория. Цикл ниже раз в десять
 # минут проверяет, есть ли уже сегодняшний дамп, и снимает его после

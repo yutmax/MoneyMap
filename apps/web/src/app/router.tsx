@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, type ComponentType } from 'react';
+import { Suspense, useEffect, type ComponentType } from 'react';
 import { BrowserRouter, Outlet, Route, Routes } from 'react-router';
 import { ROUTES } from '@/shared/config';
-import { PageFallback } from '@/shared/ui';
+import { lazyPage } from '@/shared/lib';
+import { ErrorBoundary, PageFallback } from '@/shared/ui';
 import { AppShell } from '@/widgets/app-shell';
 import { OnboardingGate } from '@/widgets/onboarding-gate';
 import { RedirectIfAuthenticated, RequireAuth } from './guards/route-guards.tsx';
@@ -19,7 +20,7 @@ import { RedirectIfAuthenticated, RequireAuth } from './guards/route-guards.tsx'
 type Loader = () => Promise<Record<string, unknown>>;
 
 function page(load: Loader, name: string) {
-  return lazy(async () => ({ default: (await load())[name] as ComponentType }));
+  return lazyPage(async () => (await load())[name] as ComponentType);
 }
 
 const loaders = {
@@ -73,45 +74,47 @@ export function Router() {
       {/* Граница для страниц вне каркаса — вход, регистрация, письма. Внутри
           каркаса своя граница вокруг области страницы (AppShell): там панель
           и шапка остаются на месте, пока раздел подгружается. */}
-      <Suspense fallback={<PageFallback fullscreen />}>
-        <Routes>
-          {/* Публичные страницы, доступные и вошедшему: подтверждение email
+      <ErrorBoundary>
+        <Suspense fallback={<PageFallback fullscreen />}>
+          <Routes>
+            {/* Публичные страницы, доступные и вошедшему: подтверждение email
               приходит по ссылке из письма в любой момент. */}
-          <Route path={ROUTES.verifyEmail} element={<VerifyEmailPage />} />
-          <Route path={ROUTES.resetPassword} element={<ResetPasswordPage />} />
+            <Route path={ROUTES.verifyEmail} element={<VerifyEmailPage />} />
+            <Route path={ROUTES.resetPassword} element={<ResetPasswordPage />} />
 
-          <Route element={<RedirectIfAuthenticated />}>
-            <Route path={ROUTES.login} element={<LoginPage />} />
-            <Route path={ROUTES.register} element={<RegisterPage />} />
-            <Route path={ROUTES.forgotPassword} element={<ForgotPasswordPage />} />
-          </Route>
+            <Route element={<RedirectIfAuthenticated />}>
+              <Route path={ROUTES.login} element={<LoginPage />} />
+              <Route path={ROUTES.register} element={<RegisterPage />} />
+              <Route path={ROUTES.forgotPassword} element={<ForgotPasswordPage />} />
+            </Route>
 
-          <Route element={<RequireAuth />}>
-            <Route element={<AppShell />}>
-              {/* Первичная настройка — не маршрут, а окно поверх того, куда
+            <Route element={<RequireAuth />}>
+              <Route element={<AppShell />}>
+                {/* Первичная настройка — не маршрут, а окно поверх того, куда
                   человек и так попал. Отдельная страница показывала бы форму
                   на пустом экране, не объясняя, ради чего отвечать. */}
-              <Route element={<OnboardingGate />}>
-                <Route element={<PrefetchSections />}>
-                  <Route index element={<DashboardPage />} />
-                  <Route path={ROUTES.accounts} element={<AccountsPage />} />
-                  <Route path={ROUTES.transactions} element={<TransactionsPage />} />
-                  <Route path={ROUTES.categories} element={<CategoriesPage />} />
-                  <Route path={ROUTES.recurring} element={<RecurringPage />} />
-                  <Route path={ROUTES.reconciliation} element={<ReconciliationPage />} />
-                  <Route path={ROUTES.reports} element={<ReportsPage />} />
-                  <Route path={ROUTES.converter} element={<ConverterPage />} />
-                  <Route path={ROUTES.sessions} element={<SessionsPage />} />
-                  <Route path={ROUTES.profile} element={<ProfilePage />} />
-                  <Route path={ROUTES.notifications} element={<NotificationsPage />} />
+                <Route element={<OnboardingGate />}>
+                  <Route element={<PrefetchSections />}>
+                    <Route index element={<DashboardPage />} />
+                    <Route path={ROUTES.accounts} element={<AccountsPage />} />
+                    <Route path={ROUTES.transactions} element={<TransactionsPage />} />
+                    <Route path={ROUTES.categories} element={<CategoriesPage />} />
+                    <Route path={ROUTES.recurring} element={<RecurringPage />} />
+                    <Route path={ROUTES.reconciliation} element={<ReconciliationPage />} />
+                    <Route path={ROUTES.reports} element={<ReportsPage />} />
+                    <Route path={ROUTES.converter} element={<ConverterPage />} />
+                    <Route path={ROUTES.sessions} element={<SessionsPage />} />
+                    <Route path={ROUTES.profile} element={<ProfilePage />} />
+                    <Route path={ROUTES.notifications} element={<NotificationsPage />} />
+                  </Route>
                 </Route>
               </Route>
             </Route>
-          </Route>
 
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </Suspense>
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
+      </ErrorBoundary>
     </BrowserRouter>
   );
 }

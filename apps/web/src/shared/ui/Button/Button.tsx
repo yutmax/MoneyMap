@@ -17,6 +17,9 @@ export function Button({
   size = 'medium',
   block = false,
   loading = false,
+  // По умолчанию у <button> внутри формы тип submit: «Удалить» и «В архив»
+  // заодно сохраняли бы форму. Отправку кнопка должна просить явно.
+  type = 'button',
   disabled,
   children,
   ...rest
@@ -24,6 +27,7 @@ export function Button({
   return (
     <button
       {...rest}
+      type={type}
       // aria-busy, а не подмена текста на «Загрузка…»: скринридер сообщит
       // о состоянии, но не потеряет подпись кнопки.
       aria-busy={loading || undefined}

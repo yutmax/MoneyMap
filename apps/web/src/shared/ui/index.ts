@@ -4,6 +4,7 @@ export { DonutChart, type DonutSegment } from './Chart/DonutChart.tsx';
 export { restColor, seriesColor } from './Chart/chart-colors.ts';
 export { StackedBar, type StackedSegment } from './Chart/StackedBar.tsx';
 export { Button } from './Button/Button.tsx';
+export { ErrorBoundary } from './ErrorBoundary/ErrorBoundary.tsx';
 export { Field } from './Field/Field.tsx';
 export { Icon } from './Icon/Icon.tsx';
 export { Logo } from './Logo/Logo.tsx';

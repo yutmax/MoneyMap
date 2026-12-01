@@ -9,7 +9,7 @@ import { TransactionFormModal } from '@/features/transaction-form';
 import { ROUTES } from '@/shared/config';
 import { useT } from '@/shared/i18n';
 import { cx, formatDate } from '@/shared/lib';
-import { Icon, Logo, PageFallback, type IconName } from '@/shared/ui';
+import { ErrorBoundary, Icon, Logo, PageFallback, type IconName } from '@/shared/ui';
 import styles from './AppShell.module.scss';
 
 /**
@@ -244,9 +244,11 @@ export function AppShell() {
           {/* Граница загрузки — вокруг страницы, а не всего каркаса: пока
               раздел подгружается, панель и шапка остаются на месте, и
               переход не выглядит перезагрузкой. */}
-          <Suspense fallback={<PageFallback />}>
-            <Outlet />
-          </Suspense>
+          <ErrorBoundary resetKey={pathname}>
+            <Suspense fallback={<PageFallback />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
 
