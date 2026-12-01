@@ -218,3 +218,105 @@
   font-size: var(--step--1);
   color: var(--c-text-muted);
 }
+
+/* ─────────────────────────────── долг ─────────────────────────────── */
+
+.moves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2xs);
+}
+
+.move {
+  display: grid;
+  align-content: start;
+  padding: var(--space-2xs) var(--space-xs);
+  font-size: var(--step--1);
+  font-weight: var(--weight-medium);
+  line-height: 1.35;
+  color: var(--c-text);
+  text-align: start;
+  background-color: var(--c-surface-raised);
+  border-radius: var(--radius-m);
+
+  @include transition(box-shadow);
+  @include focus-ring($offset: 2px);
+}
+
+.moveHint {
+  font-size: var(--step--2);
+  font-weight: var(--weight-regular);
+  color: var(--c-text-faint);
+}
+
+.moveActive {
+  box-shadow: inset 0 0 0 2px var(--c-accent-line);
+}
+
+// Высота постоянная: пока человек не выбран, валюты нет, и форма иначе
+// прыгала бы в момент выбора.
+.fixedCurrency {
+  display: block;
+  min-block-size: rem(32);
+  line-height: rem(32);
+  color: var(--c-text-muted);
+  text-align: center;
+}
+
+.people {
+  display: grid;
+  row-gap: var(--space-2xs);
+}
+
+.peopleLabel {
+  font-size: var(--step--1);
+  color: var(--c-text-muted);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}
+
+.chip {
+  display: inline-flex;
+  gap: rem(6);
+  align-items: baseline;
+  max-inline-size: 100%;
+  min-block-size: rem(38);
+  padding: rem(7) var(--space-xs);
+  font-size: var(--step--1);
+  color: var(--c-text);
+  text-align: start;
+  overflow-wrap: anywhere;
+  background-color: var(--c-surface-raised);
+  border-radius: rem(19);
+
+  @include transition(box-shadow);
+  @include focus-ring($offset: 2px);
+}
+
+.chipActive {
+  box-shadow: inset 0 0 0 2px var(--c-accent-line);
+}
+
+.chipMeta {
+  font-size: var(--step--2);
+  color: var(--c-text-faint);
+  white-space: nowrap;
+
+  @include tabular-numbers;
+}
+
+.preview {
+  padding: var(--space-xs) var(--space-s);
+  font-size: var(--step--1);
+  color: var(--c-text-muted);
+  background-color: var(--c-surface-raised);
+  border-radius: var(--radius-m);
+}
+
+.previewBad {
+  color: var(--c-expense);
+}

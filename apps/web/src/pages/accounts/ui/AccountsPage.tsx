@@ -54,6 +54,7 @@ export function AccountsPage() {
           tabs={[
             { to: ROUTES.accounts, label: t('nav.accounts') },
             { to: ROUTES.reconciliation, label: t('nav.reconciliation') },
+            { to: ROUTES.debts, label: t('nav.debts') },
           ]}
         />
 

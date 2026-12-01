@@ -16,7 +16,7 @@ import {
   type CreateBudgetInput,
   type UpdateBudgetInput,
 } from '@moneymap/shared';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import type { Db } from '../../db/index.ts';
 import { accounts, budgets, categories, transactions, users } from '../../db/schema.ts';
 import { badRequest, notFound } from '../../lib/errors.ts';
@@ -262,7 +262,9 @@ async function assertTargetOwned(db: Db, scope: Scope, input: CreateBudgetInput)
   const [account] = await db
     .select({ id: accounts.id })
     .from(accounts)
-    .where(scope.own(accounts, eq(accounts.id, input.accountId as string)))
+    .where(
+      scope.own(accounts, eq(accounts.id, input.accountId as string), ne(accounts.type, 'debt')),
+    )
     .limit(1);
   if (!account) throw notFound('errors.accountNotFound');
 }

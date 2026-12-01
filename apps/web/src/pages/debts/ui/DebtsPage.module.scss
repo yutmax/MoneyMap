@@ -1,0 +1,149 @@
+.root {
+  display: grid;
+  row-gap: var(--space-s);
+  align-content: start;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.plus {
+  inline-size: rem(16);
+  block-size: rem(16);
+  margin-inline-start: rem(-4);
+}
+
+/* ─────────────────────────────── суммы ─────────────────────────────── */
+
+.sums {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-s);
+}
+
+.sum {
+  display: grid;
+  row-gap: rem(4);
+  min-inline-size: 0;
+  padding: var(--space-m);
+  background-color: var(--c-surface);
+  border-radius: var(--radius-l);
+}
+
+.eyebrow {
+  @include eyebrow;
+}
+
+.total {
+  font-size: fluid(36, 22);
+  font-weight: var(--weight-semibold);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+
+  @include tabular-numbers;
+}
+
+.theirs {
+  color: var(--c-income);
+}
+
+.mine {
+  color: var(--c-expense);
+}
+
+.count {
+  font-size: var(--step--2);
+  color: var(--c-text-faint);
+}
+
+.warning {
+  font-size: var(--step--2);
+  color: var(--c-warning);
+}
+
+/* ─────────────────────────────── списки ─────────────────────────────── */
+
+.board {
+  display: grid;
+  gap: var(--space-s);
+  align-items: start;
+}
+
+.split {
+  @include from("lg") {
+    grid-template-columns: minmax(0, 1fr) rem(340);
+  }
+}
+
+.lists {
+  display: grid;
+  row-gap: var(--space-s);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.list {
+  min-inline-size: 0;
+  padding: var(--space-xs);
+  background-color: var(--c-surface);
+  border-radius: var(--radius-l);
+}
+
+.listTitle {
+  padding: var(--space-2xs) var(--space-xs);
+
+  @include eyebrow;
+}
+
+.toggle {
+  justify-self: start;
+  padding: var(--space-2xs) var(--space-xs);
+  font-size: var(--step--1);
+  color: var(--c-text-muted);
+  border-radius: var(--radius-pill);
+
+  @include transition(color);
+  @include focus-ring;
+
+  @include hover {
+    color: var(--c-text);
+  }
+}
+
+// Карточка рядом есть только там, где ей хватает ширины; уже она открывается
+// листом снизу.
+.details {
+  display: none;
+
+  @include from("lg") {
+    display: block;
+    align-self: stretch;
+  }
+}
+
+.empty {
+  max-width: 50ch;
+  padding-block: var(--space-l);
+  color: var(--c-text-muted);
+  text-align: center;
+  justify-self: center;
+}
+
+.skeleton {
+  height: rem(200);
+  background-color: var(--c-surface);
+  border-radius: var(--radius-l);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}

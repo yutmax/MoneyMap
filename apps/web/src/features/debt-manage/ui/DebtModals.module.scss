@@ -1,0 +1,25 @@
+.form {
+  display: grid;
+  row-gap: var(--space-s);
+}
+
+.text {
+  font-size: var(--step--1);
+  color: var(--c-text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+  justify-content: center;
+}
+
+.confirm {
+  display: grid;
+  row-gap: var(--space-xs);
+  padding: var(--space-s);
+  text-align: center;
+  background-color: var(--c-surface-raised);
+  border-radius: var(--radius-m);
+}

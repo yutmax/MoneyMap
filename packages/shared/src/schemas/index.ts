@@ -4,6 +4,7 @@ export * from './auth.ts';
 export * from './account.ts';
 export * from './category.ts';
 export * from './transaction.ts';
+export * from './debt.ts';
 export * from './rate.ts';
 export * from './recurring.ts';
 export * from './reconciliation.ts';

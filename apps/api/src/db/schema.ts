@@ -1,4 +1,4 @@
-import type { NetWorthBreakdown } from '@moneymap/shared';
+import type { DebtAction, NetWorthBreakdown } from '@moneymap/shared';
 import { relations, sql } from 'drizzle-orm';
 import {
   boolean,
@@ -54,6 +54,9 @@ export const accountType = pgEnum('account_type', [
   'card',
   'savings',
   'crypto_wallet',
+  // Долг человека (§8.12). Служебный вид: в списке счетов его нет, и выбрать
+  // его как обычный счёт нельзя.
+  'debt',
 ]);
 export const categoryKind = pgEnum('category_kind', ['income', 'expense']);
 export const transactionKind = pgEnum('transaction_kind', ['income', 'expense', 'transfer']);
@@ -230,6 +233,10 @@ export const accounts = pgTable(
     color: text(),
     sortOrder: integer().notNull().default(1000),
     isArchived: boolean().notNull().default(false),
+    /** Срок возврата. Только у долгов (§8.12). */
+    dueOn: date(),
+    /** Срок, о котором уже напомнили: сдвинутый срок напомнит о себе снова. */
+    dueNotifiedOn: date(),
     createdAt: timestamptzNow(),
     updatedAt: timestamptzNow(),
     deletedAt: timestamptz(),
@@ -308,6 +315,15 @@ export const transactions = pgTable(
     /** Связывает две ноги одного перевода (§7.2). */
     transferGroupId: uuid(),
     /**
+     * Долг, к которому относится операция, и что это было (§8.12).
+     *
+     * Стоит на обеих ногах: по ноге на карте видно, кому ушли деньги. Вид
+     * записан, а не выведен из знака и остатка: «вернул» и «дал» двигают
+     * деньги одинаково, а остаток меняется от любой правки задним числом.
+     */
+    debtId: uuid().references(() => accounts.id),
+    debtAction: text().$type<DebtAction>(),
+    /**
      * Правило, из которого операция родилась (§8.7). Нужно, чтобы по
      * списанию было видно, что оно регулярное, и чтобы правило могло
      * показать свою историю.
@@ -334,6 +350,8 @@ export const transactions = pgTable(
     index('transactions_user_id_occurred_on_idx').on(t.userId, t.occurredOn.desc()),
     index('transactions_account_id_occurred_on_idx').on(t.accountId, t.occurredOn),
     index('transactions_transfer_group_idx').on(t.transferGroupId),
+    index('transactions_debt_id_idx').on(t.debtId),
+    check('transactions_debt_both', sql`num_nonnulls(${t.debtId}, ${t.debtAction}) in (0, 2)`),
     // Повторная отправка того же запроса возвращает существующую запись,
     // а не создаёт дубль в учёте (§8.3).
     uniqueIndex('transactions_user_id_idempotency_key_key').on(t.userId, t.idempotencyKey),

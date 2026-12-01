@@ -1,14 +1,16 @@
 import type {
   CreateTransactionInput,
   CreateTransferInput,
+  DebtAction,
   ListTransactionsQuery,
   TransactionPage,
   TransactionResponse,
   UpdateTransactionInput,
 } from '@moneymap/shared';
 import { convert, divide, negate, toMoney } from '@moneymap/shared';
-import { and, asc, desc, eq, gte, ilike, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
-import type { Db } from '../../db/index.ts';
+import { and, asc, desc, eq, gte, ilike, isNull, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import type { Db, DbExecutor } from '../../db/index.ts';
 import { accounts, categories, currencies, transactions } from '../../db/schema.ts';
 import { badRequest, conflict, notFound } from '../../lib/errors.ts';
 import type { Scope } from '../../lib/scoping.ts';
@@ -16,6 +18,9 @@ import { assertCurrencyExists } from '../reference/currency.service.ts';
 import { getRate } from '../rates/rate.service.ts';
 
 /* ───────────────────────────── чтение и формат ───────────────────────────── */
+
+/** Долг, к которому относится операция: у ноги на карте он не её счёт (§8.12). */
+const debtAccounts = alias(accounts, 'debt_account');
 
 const selection = {
   id: transactions.id,
@@ -32,6 +37,9 @@ const selection = {
   occurredOn: transactions.occurredOn,
   note: transactions.note,
   transferGroupId: transactions.transferGroupId,
+  debtId: transactions.debtId,
+  debtName: debtAccounts.name,
+  debtAction: transactions.debtAction,
   createdAt: transactions.createdAt,
 };
 
@@ -56,6 +64,13 @@ function toResponse(row: Row): TransactionResponse {
     occurredOn: row.occurredOn as string,
     note: (row.note as string | null) ?? null,
     transferGroupId: (row.transferGroupId as string | null) ?? null,
+    debt: row.debtId
+      ? {
+          id: row.debtId as string,
+          name: row.debtName as string,
+          action: row.debtAction as DebtAction,
+        }
+      : null,
     createdAt: (row.createdAt as Date).toISOString(),
   };
 }
@@ -87,7 +102,12 @@ export async function listTransactions(
   scope: Scope,
   query: ListTransactionsQuery,
 ): Promise<TransactionPage> {
-  const filters: Array<SQL | undefined> = [];
+  // Ноги переводов на стороне долга в ленту не идут: у записи о долге в ней
+  // уже есть строка — нога на карте. Расход, который оплатил другой человек,
+  // остаётся: он такой же расход, просто не со своего счёта (§8.12).
+  const filters: Array<SQL | undefined> = [
+    or(ne(accounts.type, 'debt'), ne(transactions.kind, 'transfer')),
+  ];
 
   if (query.accountId) filters.push(eq(transactions.accountId, query.accountId));
   if (query.categoryId) filters.push(eq(transactions.categoryId, query.categoryId));
@@ -121,6 +141,7 @@ export async function listTransactions(
     .from(transactions)
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
     .leftJoin(categories, eq(categories.id, transactions.categoryId))
+    .leftJoin(debtAccounts, eq(debtAccounts.id, transactions.debtId))
     .where(scope.own(transactions, ...filters))
     .orderBy(desc(transactions.occurredOn), desc(transactions.id))
     // Берём на одну больше запрошенного: наличие лишней и есть ответ
@@ -138,7 +159,7 @@ export async function listTransactions(
 }
 
 export async function getTransaction(
-  db: Db,
+  db: DbExecutor,
   scope: Scope,
   id: string,
 ): Promise<TransactionResponse> {
@@ -147,6 +168,7 @@ export async function getTransaction(
     .from(transactions)
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
     .leftJoin(categories, eq(categories.id, transactions.categoryId))
+    .leftJoin(debtAccounts, eq(debtAccounts.id, transactions.debtId))
     .where(scope.own(transactions, eq(transactions.id, id)))
     .limit(1);
 
@@ -156,7 +178,11 @@ export async function getTransaction(
 
 /* ─────────────────────────────── проверки ───────────────────────────────── */
 
-async function loadAccount(db: Db, scope: Scope, accountId: string) {
+/**
+ * Долг — тоже счёт, но служебный. Обычная операция на нём — подделанный или
+ * ошибочный запрос, поэтому без `debt` такого счёта для неё не существует.
+ */
+async function loadAccount(db: DbExecutor, scope: Scope, accountId: string, debt = false) {
   const [account] = await db
     .select({
       id: accounts.id,
@@ -167,10 +193,16 @@ async function loadAccount(db: Db, scope: Scope, accountId: string) {
     })
     .from(accounts)
     .innerJoin(currencies, eq(currencies.code, accounts.currencyCode))
-    .where(scope.own(accounts, eq(accounts.id, accountId)))
+    .where(
+      scope.own(
+        accounts,
+        eq(accounts.id, accountId),
+        debt ? eq(accounts.type, 'debt') : ne(accounts.type, 'debt'),
+      ),
+    )
     .limit(1);
 
-  if (!account) throw notFound('errors.accountNotFound');
+  if (!account) throw notFound(debt ? 'errors.debtNotFound' : 'errors.accountNotFound');
   // В архив убирают закрытый счёт. Новая операция по нему — почти всегда
   // промах в выпадающем списке, а не намерение.
   if (account.isArchived) throw badRequest('errors.accountArchived');
@@ -178,7 +210,7 @@ async function loadAccount(db: Db, scope: Scope, accountId: string) {
 }
 
 async function assertCategory(
-  db: Db,
+  db: DbExecutor,
   scope: Scope,
   categoryId: string,
   kind: 'income' | 'expense',
@@ -197,8 +229,8 @@ async function assertCategory(
 
 /* ──────────────────────────── создание операций ─────────────────────────── */
 
-async function findByIdempotencyKey(
-  db: Db,
+export async function findByIdempotencyKey(
+  db: DbExecutor,
   scope: Scope,
   key: string,
 ): Promise<TransactionResponse | null> {
@@ -213,13 +245,11 @@ async function findByIdempotencyKey(
 
 const PG_UNIQUE_VIOLATION = '23505';
 
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error as { code?: string }).code === PG_UNIQUE_VIOLATION
-  );
+/** Drizzle заворачивает ошибку драйвера в свою: код лежит в `cause`. */
+export function isUniqueViolation(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { code, cause } = error as { code?: unknown; cause?: unknown };
+  return code === PG_UNIQUE_VIOLATION || isUniqueViolation(cause);
 }
 
 /**
@@ -235,7 +265,7 @@ function isUniqueViolation(error: unknown): boolean {
  * расход менял бы размер вместе с сегодняшними торгами.
  */
 async function toAccountAmount(
-  db: Db,
+  db: DbExecutor,
   args: {
     amount: string;
     currency: string;
@@ -263,22 +293,24 @@ export interface TransactionOrigin {
   idempotencyKey?: string | undefined;
   /** Правило, сгенерировавшее операцию (§8.7). */
   recurringRuleId?: string | undefined;
+  /** Операция по долгу: счёт в ней — долг, а не обычный счёт (§8.12). */
+  debtAction?: Extract<DebtAction, 'covered' | 'forgiven'> | undefined;
 }
 
 export async function createTransaction(
-  db: Db,
+  db: DbExecutor,
   scope: Scope,
   input: CreateTransactionInput,
   origin: TransactionOrigin = {},
 ): Promise<TransactionResponse> {
-  const { idempotencyKey, recurringRuleId } = origin;
+  const { idempotencyKey, recurringRuleId, debtAction } = origin;
 
   if (idempotencyKey) {
     const existing = await findByIdempotencyKey(db, scope, idempotencyKey);
     if (existing) return existing;
   }
 
-  const account = await loadAccount(db, scope, input.accountId);
+  const account = await loadAccount(db, scope, input.accountId, debtAction !== undefined);
   if (input.categoryId) await assertCategory(db, scope, input.categoryId, input.kind);
 
   const currencyOriginal = input.currency
@@ -312,6 +344,8 @@ export async function createTransaction(
           occurredOn: input.occurredOn,
           note: input.note ?? null,
           recurringRuleId: recurringRuleId ?? null,
+          debtId: debtAction ? account.id : null,
+          debtAction: debtAction ?? null,
           idempotencyKey: idempotencyKey ?? null,
         }),
       )
@@ -416,6 +450,7 @@ async function listTransferLegs(
     .from(transactions)
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
     .leftJoin(categories, eq(categories.id, transactions.categoryId))
+    .leftJoin(debtAccounts, eq(debtAccounts.id, transactions.debtId))
     .where(scope.own(transactions, eq(transactions.transferGroupId, groupId)))
     .orderBy(asc(transactions.amountAccount));
 
@@ -436,6 +471,13 @@ export async function updateTransaction(
   // оставила бы перевод, где ушло не то, что пришло.
   if (current.transferGroupId) throw conflict('errors.transferLegEdit');
 
+  // Прощённое равно остатку на тот момент. Другая сумма открыла бы долг заново
+  // или увела бы его в другую сторону — для этого запись удаляют.
+  const amountChanges = input.amount !== undefined || input.amountAccount !== undefined;
+  if (current.debt?.action === 'forgiven' && amountChanges) {
+    throw conflict('errors.debtForgivenEdit');
+  }
+
   if (input.categoryId) {
     await assertCategory(db, scope, input.categoryId, current.kind as 'income' | 'expense');
   }
@@ -445,8 +487,8 @@ export async function updateTransaction(
   if (input.occurredOn !== undefined) patch.occurredOn = input.occurredOn;
   if (input.note !== undefined) patch.note = input.note;
 
-  if (input.amount !== undefined || input.amountAccount !== undefined) {
-    const account = await loadAccount(db, scope, current.accountId);
+  if (amountChanges) {
+    const account = await loadAccount(db, scope, current.accountId, current.debt !== null);
     const amount = input.amount ?? current.amountOriginal;
 
     // Курс берётся из самой операции, а не из справочника на сегодня:

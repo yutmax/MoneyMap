@@ -6,7 +6,7 @@ import {
   type ImportResult,
 } from '@moneymap/shared';
 import { createHash } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, ne } from 'drizzle-orm';
 import type { Db } from '../../db/index.ts';
 import { accounts, categories, transactions } from '../../db/schema.ts';
 import { badRequest, notFound } from '../../lib/errors.ts';
@@ -164,7 +164,7 @@ export async function importCsv(
   const [account] = await db
     .select({ id: accounts.id, currencyCode: accounts.currencyCode })
     .from(accounts)
-    .where(scope.own(accounts, eq(accounts.id, args.accountId)))
+    .where(scope.own(accounts, eq(accounts.id, args.accountId), ne(accounts.type, 'debt')))
     .limit(1);
   if (!account) throw notFound('errors.accountNotFound');
 

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { msg } from '../i18n/index.ts';
 import { currencyCodeSchema, isoDateSchema, positiveMoneySchema, uuidSchema } from './common.ts';
+import type { DebtAction } from './debt.ts';
 
 export const TRANSACTION_KINDS = ['income', 'expense', 'transfer'] as const;
 export type TransactionKind = (typeof TRANSACTION_KINDS)[number];
@@ -114,6 +115,8 @@ export interface TransactionResponse {
   note: string | null;
   /** Общий у двух ног одного перевода. */
   transferGroupId: string | null;
+  /** Запись о долге, частью которой стала операция (§8.12). */
+  debt: { id: string; name: string; action: DebtAction } | null;
   createdAt: string;
 }
 

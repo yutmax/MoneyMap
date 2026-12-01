@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import type { Db } from '../../db/index.ts';
+import type { DbExecutor } from '../../db/index.ts';
 import { currencies } from '../../db/schema.ts';
 import { badRequest } from '../../lib/errors.ts';
 
@@ -13,7 +13,7 @@ import { badRequest } from '../../lib/errors.ts';
  * нельзя.
  */
 export async function assertCurrencyExists(
-  db: Db,
+  db: DbExecutor,
   code: string,
   path = 'baseCurrency',
 ): Promise<string> {

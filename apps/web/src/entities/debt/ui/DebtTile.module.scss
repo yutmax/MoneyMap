@@ -1,0 +1,11 @@
+.root {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: rem(40);
+  block-size: rem(40);
+  font-weight: var(--weight-semibold);
+  color: var(--tile);
+  background-color: color-mix(in oklab, var(--tile) 14%, transparent);
+  border-radius: var(--radius-m);
+}

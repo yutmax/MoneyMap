@@ -3,6 +3,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { PgBoss, type Job } from 'pg-boss';
 import { db } from '../db/index.ts';
 import { env } from '../lib/env.ts';
+import { fireDueDebts } from '../modules/debts/debt-reminder.service.ts';
 import { refreshRates } from '../modules/rates/rate.service.ts';
 import { fireDueReminders } from '../modules/reconciliation/reminder.service.ts';
 import { generateDue } from '../modules/recurring/recurring.service.ts';
@@ -139,6 +140,9 @@ async function recurringJob(log: FastifyBaseLogger): Promise<void> {
 async function remindersJob(log: FastifyBaseLogger): Promise<void> {
   const result = await fireDueReminders(db, log);
   if (result.fired > 0) log.info(result, 'Напоминания отправлены');
+
+  const debts = await fireDueDebts(db);
+  if (debts.fired > 0) log.info(debts, 'Напоминания о долгах созданы');
 }
 
 export async function startJobs(log: FastifyBaseLogger): Promise<Jobs | null> {

@@ -12,7 +12,7 @@ import {
   type NetWorthResponse,
   type SummaryResponse,
 } from '@moneymap/shared';
-import { and, asc, eq, gte, isNotNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, isNotNull, lte, ne, sql } from 'drizzle-orm';
 import type { Db } from '../../db/index.ts';
 import { accounts, currencies, netWorthSnapshots, transactions, users } from '../../db/schema.ts';
 import { notFound } from '../../lib/errors.ts';
@@ -62,6 +62,9 @@ async function balancesAsOf(db: Db, scope: Scope, asOf: string): Promise<Account
       scope.own(
         accounts,
         eq(accounts.isArchived, false),
+        // Долги в сводный баланс не входят: он отвечает, сколько денег есть
+        // сейчас, а отданных в долг на руках нет (§8.12).
+        ne(accounts.type, 'debt'),
         // Счёта, который ещё не открыт, в этот день просто не было:
         // иначе график рисует деньги до того, как они появились.
         lte(accounts.openedOn, asOf),

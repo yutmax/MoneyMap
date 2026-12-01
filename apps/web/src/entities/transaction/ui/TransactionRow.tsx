@@ -49,13 +49,18 @@ export function TransactionRow({
 
   const categoryIcon = categories.data?.find((c) => c.id === transaction.categoryId)?.icon;
   const icon: IconName = transfer
-    ? 'transactions'
+    ? transaction.debt
+      ? 'debt'
+      : 'transactions'
     : categoryIcon && isIconName(categoryIcon)
       ? categoryIcon
       : 'circle-ellipsis';
 
+  // Запись о долге — тоже перевод, но человеку важно не это, а кому и зачем.
   const title = transfer
-    ? t('transactions.transfer')
+    ? transaction.debt
+      ? `${transaction.debt.name} · ${t(`debts.entry_${transaction.debt.action}`)}`
+      : t('transactions.transfer')
     : (categoryNameOrNull(t, transaction.categoryKey) ?? t('transactions.noCategory'));
 
   // Плитка значка красится цветом категории — тем же, что у её строки в

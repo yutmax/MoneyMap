@@ -24,6 +24,7 @@ import {
 import { referenceRoutes } from './modules/reference/reference.routes.ts';
 import { settingsRoutes } from './modules/settings/settings.routes.ts';
 import { summaryRoutes } from './modules/summary/summary.routes.ts';
+import { debtRoutes } from './modules/debts/debt.routes.ts';
 import { transactionRoutes } from './modules/transactions/transaction.routes.ts';
 import { registerCsrf } from './plugins/csrf.ts';
 
@@ -187,6 +188,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       await api.register(accountRoutes, { prefix: '/accounts' });
       await api.register(categoryRoutes, { prefix: '/categories' });
       await api.register(transactionRoutes, { prefix: '/transactions' });
+      await api.register(debtRoutes, { prefix: '/debts' });
       await api.register(onboardingRoutes, { prefix: '/onboarding' });
       await api.register(settingsRoutes, { prefix: '/settings' });
       await api.register(summaryRoutes, { prefix: '/summary' });

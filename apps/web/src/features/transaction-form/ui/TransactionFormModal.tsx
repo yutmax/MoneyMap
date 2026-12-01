@@ -10,20 +10,34 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useAccounts } from '@/entities/account';
 import { categoryColor, categoryName, useCategories } from '@/entities/category';
 import { useCurrencies } from '@/entities/currency';
+import { useDebts } from '@/entities/debt';
 import { useConvert } from '@/entities/rate';
 import { useMe } from '@/entities/user';
 import { useT } from '@/shared/i18n';
 import { cx, formatDate } from '@/shared/lib';
 import { Alert, Button, Field, Icon, isIconName, Modal, Select, toast } from '@/shared/ui';
+import { useCreateDebtExpense } from '../api/use-create-debt-entry.ts';
 import {
   useCreateTransaction,
   useCreateTransfer,
   useDeleteTransaction,
   useUpdateTransaction,
 } from '../api/use-transaction-mutations.ts';
+import type { DebtStart } from '../model/debt-start.ts';
+import { AmountHero } from './AmountHero.tsx';
+import { DebtForm } from './DebtForm.tsx';
 import styles from './TransactionFormModal.module.scss';
 
-type Mode = 'expense' | 'income' | 'transfer';
+type Mode = 'expense' | 'income' | 'transfer' | 'debt';
+
+const MODES = ['expense', 'income', 'transfer', 'debt'] as const;
+
+/**
+ * Значения в списке счетов для расхода, который оплатил другой человек (§8.12).
+ * Отдельный префикс, чтобы они не пересеклись с идентификаторами счетов.
+ */
+const PAID_BY = 'debt:';
+const PAID_BY_NEW = `${PAID_BY}new`;
 
 /**
  * Сумма для запроса курса. Недописанное число — это не ошибка, а состояние
@@ -39,23 +53,27 @@ function toSafeAmount(input: string): string {
 
 interface TransactionFormModalProps {
   transaction?: TransactionResponse;
+  /** Открыть сразу на долге. */
+  debt?: DebtStart;
   onClose: () => void;
 }
 
 /**
- * Одно окно на три вида операции.
+ * Одно окно на все виды операции.
  *
  * Поля у дохода и расхода совпадают, а перевод отличается двумя счетами
  * вместо счёта с категорией — разносить это по трём экранам значило бы
  * заставлять человека сначала угадать, куда идти.
  */
-export function TransactionFormModal({ transaction, onClose }: TransactionFormModalProps) {
+export function TransactionFormModal({ transaction, debt, onClose }: TransactionFormModalProps) {
   const { t, locale } = useT();
   const { user } = useMe();
   const accounts = useAccounts();
   const categories = useCategories();
   const currencies = useCurrencies();
+  const debts = useDebts();
   const create = useCreateTransaction();
+  const createPaidBy = useCreateDebtExpense();
   const transfer = useCreateTransfer();
   const update = useUpdateTransaction();
   const remove = useDeleteTransaction();
@@ -72,16 +90,19 @@ export function TransactionFormModal({ transaction, onClose }: TransactionFormMo
   }, [confirmingDelete]);
 
   const isEdit = transaction !== undefined;
-  const [mode, setMode] = useState<Mode>(
-    transaction ? (transaction.kind === 'transfer' ? 'transfer' : transaction.kind) : 'expense',
-  );
+  const amountLocked = transaction?.debt?.action === 'forgiven';
+  const [mode, setMode] = useState<Mode>(transaction?.kind ?? (debt ? 'debt' : 'expense'));
   const [error, setError] = useState<string | null>(null);
 
   const open = (accounts.data ?? []).filter((a) => !a.isArchived);
   const [accountId, setAccountId] = useState(transaction?.accountId ?? '');
   const [toAccountId, setToAccountId] = useState('');
+  /** Имя того, кто заплатил, если его ещё нет в списке долгов. */
+  const [payerName, setPayerName] = useState('');
   const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? '');
-  const [amount, setAmount] = useState(transaction ? toMoney(transaction.amountOriginal) : '');
+  const [amount, setAmount] = useState(
+    transaction ? toMoney(transaction.amountOriginal) : (debt?.amount ?? ''),
+  );
   const [toAmount, setToAmount] = useState('');
   /**
    * Валюта введённой суммы. Пустая строка — «как у счёта»: так выбор сам
@@ -117,13 +138,28 @@ export function TransactionFormModal({ transaction, onClose }: TransactionFormMo
    * пустым навсегда — при том что <select> уже показывает первый счёт.
    * Форма выглядела бы заполненной и уезжала на сервер с пустым accountId.
    */
-  const selectedAccountId = accountId || open[0]?.id || '';
+  // За доход и перевод другой человек не платит: выбор плательщика действует
+  // только в расходе, в остальных видах форма возвращается к первому счёту.
+  const paidBySomeone = !isEdit && mode === 'expense' && accountId.startsWith(PAID_BY);
+  const ownAccountId = accountId.startsWith(PAID_BY) ? '' : accountId;
+  const selectedAccountId = paidBySomeone ? accountId : ownAccountId || open[0]?.id || '';
+  const payer = paidBySomeone
+    ? debts.data?.debts.find((item) => PAID_BY + item.id === accountId)
+    : undefined;
+  const newPayer = accountId === PAID_BY_NEW && paidBySomeone;
 
   const from = open.find((a) => a.id === selectedAccountId);
   const to = open.find((a) => a.id === toAccountId);
   const crossCurrency = mode === 'transfer' && from && to && from.currencyCode !== to.currencyCode;
 
-  const accountCurrency = (isEdit ? transaction.accountCurrency : from?.currencyCode) ?? '';
+  // У нового плательщика валюты ещё нет: долг заводится в валюте чека.
+  const newPayerCurrency = currency || user?.baseCurrency || open[0]?.currencyCode || '';
+  const accountCurrency =
+    (isEdit
+      ? transaction.accountCurrency
+      : newPayer
+        ? newPayerCurrency
+        : (payer ?? from)?.currencyCode) ?? '';
   const entryCurrency = isEdit ? transaction.currencyOriginal : currency || accountCurrency;
   // Чужая валюта — вторая сумма: сколько на самом деле ушло со счёта (§8.5).
   const foreign =
@@ -172,6 +208,11 @@ export function TransactionFormModal({ transaction, onClose }: TransactionFormMo
     event.preventDefault();
     setError(null);
 
+    if (newPayer && payerName.trim() === '') {
+      setError('validation.debt.name');
+      return;
+    }
+
     let parsed: string;
     try {
       parsed = parseUserAmount(amount);
@@ -187,8 +228,9 @@ export function TransactionFormModal({ transaction, onClose }: TransactionFormMo
         await update.mutateAsync({
           id: transaction.id,
           input: {
-            amount: parsed,
-            ...(parsedSpent ? { amountAccount: parsedSpent } : {}),
+            // Сумма прощённого равна остатку на тот момент и не правится.
+            ...(amountLocked ? {} : { amount: parsed }),
+            ...(parsedSpent && !amountLocked ? { amountAccount: parsedSpent } : {}),
             occurredOn,
             note: note.trim() === '' ? null : note.trim(),
             categoryId: categoryId === '' ? null : categoryId,
@@ -217,7 +259,23 @@ export function TransactionFormModal({ transaction, onClose }: TransactionFormMo
           },
         });
         toast.success(t('transactions.created'));
-      } else {
+      } else if (paidBySomeone) {
+        await createPaidBy.mutateAsync({
+          key: idempotencyKey,
+          input: {
+            ...(payer
+              ? { debtId: payer.id }
+              : { person: { name: payerName.trim(), currencyCode: accountCurrency } }),
+            categoryId: categoryId === '' ? null : categoryId,
+            amount: parsed,
+            ...(foreign ? { currency: entryCurrency } : {}),
+            ...(parsedSpent ? { amountAccount: parsedSpent } : {}),
+            occurredOn,
+            ...(note.trim() ? { note: note.trim() } : {}),
+          },
+        });
+        toast.success(t('transactions.created'));
+      } else if (mode === 'expense' || mode === 'income') {
         await create.mutateAsync({
           key: idempotencyKey,
           input: {
@@ -239,7 +297,7 @@ export function TransactionFormModal({ transaction, onClose }: TransactionFormMo
     }
   };
 
-  const busy = create.isPending || transfer.isPending || update.isPending;
+  const busy = create.isPending || createPaidBy.isPending || transfer.isPending || update.isPending;
 
   const deleteTransaction = () => {
     if (!transaction) return;
@@ -284,10 +342,24 @@ export function TransactionFormModal({ transaction, onClose }: TransactionFormMo
    */
   if (isEdit && transaction.kind === 'transfer') {
     return (
-      <Modal open title={t('transactions.transferTitle')} onClose={onClose}>
+      <Modal
+        open
+        title={
+          transaction.debt
+            ? t(`debts.entry_${transaction.debt.action}`)
+            : t('transactions.transferTitle')
+        }
+        onClose={onClose}
+      >
         <div className={styles.form}>
           {error && <Alert>{t(error)}</Alert>}
           <dl className={styles.summary}>
+            {transaction.debt && (
+              <>
+                <dt>{t('debts.person')}</dt>
+                <dd>{transaction.debt.name}</dd>
+              </>
+            )}
             <dt>{t('transactions.account')}</dt>
             <dd>{transaction.accountName}</dd>
             <dt>{t('transactions.amount')}</dt>
@@ -310,9 +382,45 @@ export function TransactionFormModal({ transaction, onClose }: TransactionFormMo
               </>
             )}
           </dl>
-          <p className={styles.hint}>{t('transactions.deleteTransferHint')}</p>
+          <p className={styles.hint}>
+            {t(transaction.debt ? 'debts.deleteEntryHint' : 'transactions.deleteTransferHint')}
+          </p>
           {deleteControls}
         </div>
+      </Modal>
+    );
+  }
+
+  // Вид операции не меняется после создания: он определяет знак и состав полей.
+  const modes = !isEdit && (
+    <div className={styles.modes} role="group">
+      {MODES.map((value) => (
+        <button
+          key={value}
+          type="button"
+          className={mode === value ? styles.modeActive : styles.mode}
+          onClick={() => {
+            setMode(value);
+            setError(null);
+          }}
+          aria-pressed={mode === value}
+        >
+          {t(`transactions.${value}`)}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (mode === 'debt') {
+    return (
+      <Modal open title={t('transactions.createTitle')} onClose={onClose}>
+        <DebtForm
+          modes={modes}
+          start={debt}
+          amount={amount}
+          onAmount={setAmount}
+          onClose={onClose}
+        />
       </Modal>
     );
   }
@@ -326,69 +434,38 @@ export function TransactionFormModal({ transaction, onClose }: TransactionFormMo
       <form className={styles.form} onSubmit={submit} noValidate>
         {error && <Alert>{t(error)}</Alert>}
 
-        {/* Вид операции не меняется после создания: он определяет знак
-            и состав полей. */}
-        {!isEdit && (
-          <div className={styles.modes} role="group">
-            {(['expense', 'income', 'transfer'] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                className={mode === value ? styles.modeActive : styles.mode}
-                onClick={() => setMode(value)}
-                aria-pressed={mode === value}
-              >
-                {t(`transactions.${value}`)}
-              </button>
-            ))}
-          </div>
-        )}
+        {modes}
 
-        {/*
-          Сумма — первой и крупно: с неё операция начинается в голове («кофе,
-          четыре пятьдесят»), а счёт и дата почти всегда уже верные. Поле
-          открывает цифровую клавиатуру телефона — своей на экране нет: системная
-          знакома руке и умеет вставку.
-        */}
-        <div className={styles.amountHero}>
-          <label className={styles.amountLabel}>
-            <span className="visually-hidden">{t('transactions.amount')}</span>
-            <input
-              className={styles.amountInput}
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0"
-              autoFocus
-              value={amount}
-              onChange={(e) => setAmount(e.currentTarget.value)}
-            />
-          </label>
-
-          {/* Валюта операции. Нужна, когда платёж за границей: чек приходит
-              в валюте чека, а не в валюте карты (§8.5). У перевода её нет —
-              там валюты заданы двумя счетами. */}
+        {/* Валюта операции нужна, когда платёж за границей: чек приходит в валюте
+            чека, а не в валюте карты (§8.5). У перевода её нет — там валюты
+            заданы двумя счетами. */}
+        <AmountHero amount={amount} onChange={setAmount} readOnly={amountLocked}>
           {mode !== 'transfer' && (
-            <div className={styles.amountCurrency}>
-              <Select
-                label={t('transactions.currency')}
-                variant="pill"
-                value={entryCurrency}
-                disabled={isEdit}
-                onChange={(e) =>
-                  setCurrency(
-                    e.currentTarget.value === accountCurrency ? '' : e.currentTarget.value,
-                  )
-                }
-              >
-                {(currencies.data ?? []).map((item) => (
-                  <option key={item.code} value={item.code}>
-                    {item.code}
-                  </option>
-                ))}
-              </Select>
-            </div>
+            <Select
+              label={t('transactions.currency')}
+              variant="pill"
+              value={entryCurrency}
+              disabled={isEdit}
+              onChange={(e) =>
+                // Валюта нового плательщика и есть валюта чека, «как у счёта»
+                // для неё не существует.
+                setCurrency(
+                  !newPayer && e.currentTarget.value === accountCurrency
+                    ? ''
+                    : e.currentTarget.value,
+                )
+              }
+            >
+              {(currencies.data ?? []).map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.code}
+                </option>
+              ))}
+            </Select>
           )}
-        </div>
+        </AmountHero>
+
+        {amountLocked && <p className={styles.hint}>{t('debts.forgivenLocked')}</p>}
 
         {/*
           Категория — плитками, а не списком: выбрать значок одним касанием
@@ -443,17 +520,55 @@ export function TransactionFormModal({ transaction, onClose }: TransactionFormMo
 
         <div className={styles.fields}>
           <Select
-            label={mode === 'transfer' ? t('transactions.accountFrom') : t('transactions.account')}
+            label={
+              mode === 'transfer'
+                ? t('transactions.accountFrom')
+                : amountLocked
+                  ? t('debts.person')
+                  : paidBySomeone || transaction?.debt
+                    ? t('debts.paidWith')
+                    : t('transactions.account')
+            }
             value={selectedAccountId}
             disabled={isEdit}
             onChange={(e) => setAccountId(e.currentTarget.value)}
           >
-            {open.map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.name} · {account.currencyCode}
+            {isEdit ? (
+              // Счёт операции не меняется, а в списке его может не быть: он в
+              // архиве или это долг человека.
+              <option value={transaction.accountId}>
+                {transaction.accountName} · {transaction.accountCurrency}
               </option>
-            ))}
+            ) : (
+              open.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name} · {account.currencyCode}
+                </option>
+              ))
+            )}
+            {!isEdit && mode === 'expense' && (
+              <optgroup label={t('debts.paidForMe')}>
+                {(debts.data?.debts ?? []).map((item) => (
+                  <option key={item.id} value={PAID_BY + item.id}>
+                    {item.name} · {item.currencyCode}
+                  </option>
+                ))}
+                <option value={PAID_BY_NEW}>{t('debts.newPayer')}</option>
+              </optgroup>
+            )}
           </Select>
+
+          {newPayer && (
+            <Field
+              label={t('debts.name')}
+              value={payerName}
+              maxLength={100}
+              autoComplete="off"
+              onChange={(e) => setPayerName(e.currentTarget.value)}
+            />
+          )}
+
+          {paidBySomeone && <p className={styles.hint}>{t('debts.paidForMeHint')}</p>}
 
           {mode === 'transfer' && (
             <Select

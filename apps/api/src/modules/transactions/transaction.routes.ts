@@ -5,8 +5,9 @@ import {
   transactionIdParamSchema,
   updateTransactionSchema,
 } from '@moneymap/shared';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { db } from '../../db/index.ts';
+import { idempotencyKeyOf } from '../../lib/idempotency.ts';
 import { scopeOf } from '../../lib/scoping.ts';
 import { parse } from '../../lib/validate.ts';
 import { getAuth, requireAuth } from '../../plugins/require-auth.ts';
@@ -18,16 +19,6 @@ import {
   listTransactions,
   updateTransaction,
 } from './transaction.service.ts';
-
-/**
- * Ключ идемпотентности (§8.3). Заголовок, а не поле тела: повтор — свойство
- * доставки запроса, а не самой операции.
- */
-function idempotencyKeyOf(request: FastifyRequest): string | undefined {
-  const raw = request.headers['idempotency-key'];
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  return value && value.length > 0 && value.length <= 200 ? value : undefined;
-}
 
 export async function transactionRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('preHandler', requireAuth);

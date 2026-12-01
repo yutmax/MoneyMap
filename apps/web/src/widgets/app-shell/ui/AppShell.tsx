@@ -71,6 +71,7 @@ const TITLES: Record<string, string> = {
   [ROUTES.recurring]: 'recurring.title',
   [ROUTES.accounts]: 'accounts.title',
   [ROUTES.reconciliation]: 'reconciliation.title',
+  [ROUTES.debts]: 'debts.title',
   [ROUTES.categories]: 'categories.title',
   [ROUTES.reports]: 'reports.title',
   [ROUTES.converter]: 'converter.title',

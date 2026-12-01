@@ -10,7 +10,7 @@ import {
   type ReconciliationRow,
   type SnapshotResponse,
 } from '@moneymap/shared';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { Db } from '../../db/index.ts';
 import { accounts, balanceSnapshots, transactions, users } from '../../db/schema.ts';
 import { conflict, notFound } from '../../lib/errors.ts';
@@ -84,7 +84,7 @@ export async function listReconciliation(db: Db, scope: Scope): Promise<Reconcil
     })
     .from(accounts)
     .leftJoin(last, eq(last.accountId, accounts.id))
-    .where(scope.own(accounts, eq(accounts.isArchived, false)))
+    .where(scope.own(accounts, eq(accounts.isArchived, false), ne(accounts.type, 'debt')))
     .orderBy(accounts.sortOrder, accounts.createdAt);
 
   return rows.map((row) => ({
@@ -181,7 +181,7 @@ export async function createSnapshot(
   const [account] = await db
     .select({ id: accounts.id, computed: balanceAsOf(input.asOf) })
     .from(accounts)
-    .where(scope.own(accounts, eq(accounts.id, input.accountId)))
+    .where(scope.own(accounts, eq(accounts.id, input.accountId), ne(accounts.type, 'debt')))
     .limit(1);
 
   if (!account) throw notFound('errors.accountNotFound');

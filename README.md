@@ -8,6 +8,7 @@ Personal finance tracking across multiple accounts, in fiat and crypto.
 - **Transactions** — income, expenses and transfers, with search and filters by account, category, type and period.
 - **Multiple currencies** — daily exchange rates, a combined balance in any currency, and a built-in converter.
 - **Recurring transactions** — subscriptions, rent or salary, posted automatically or after your confirmation.
+- **Debts** — who owes you and whom you owe, partial repayments, due dates; none of it counts as income or spending.
 - **Reconciliation** — compare the calculated balance with the real one and fix the difference in one step.
 - **Reports and budgets** — spending by category and currency, month-by-month totals, limits per category or account.
 - **CSV import and export** — bank statements in, reports out.

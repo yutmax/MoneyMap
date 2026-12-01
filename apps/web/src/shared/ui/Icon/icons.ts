@@ -23,6 +23,7 @@ import {
   FileUp,
   Gift,
   GraduationCap,
+  HandCoins,
   HeartPulse,
   House,
   KeyRound,
@@ -92,6 +93,8 @@ export const ICONS = {
   // Конвертер валют в шапке и кнопка «поменять местами» в нём.
   converter: Coins,
   swap: ArrowUpDown,
+  // Запись о долге в ленте.
+  debt: HandCoins,
   // Типы счетов на главной.
   'credit-card': CreditCard,
   'piggy-bank': PiggyBank,

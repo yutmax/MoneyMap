@@ -63,6 +63,12 @@
     },
     "budget": {
       "target": "Choose either a category or an account"
+    },
+    "debt": {
+      "name": "Enter a name",
+      "action": "Choose what happened",
+      "person": "Choose a person",
+      "overpaid": "More than the remaining debt"
     }
   },
   "errors": {
@@ -108,7 +114,12 @@
     "categoryKindForTransaction": "The category does not match the kind of transaction",
     "budgetNotFound": "Budget not found",
     "budgetExists": "A limit for this is already set",
-    "budgetAmountZero": "The limit must be greater than zero"
+    "budgetAmountZero": "The limit must be greater than zero",
+    "debtNotFound": "Debt not found",
+    "debtExists": "There is already a debt with this person in this currency",
+    "debtNothingToReturn": "Nothing to pay back: there is no debt",
+    "debtOverpaid": "That is more than the remaining debt",
+    "debtForgivenEdit": "The forgiven amount cannot be changed — delete the record and forgive again"
   },
   "theme": {
     "group": "Colour theme",
@@ -132,7 +143,8 @@
     "recurring": "Recurring",
     "reconciliation": "Reconcile",
     "reports": "Reports",
-    "profile": "Profile"
+    "profile": "Profile",
+    "debts": "Debts"
   },
   "auth": {
     "login": {
@@ -330,7 +342,7 @@
     "openedOnHint": "The opening balance counts from this date",
     "deleteTitle": "Delete “{{name}}”?",
     "deleteEmpty": "The account has no transactions — only the account itself will be removed.",
-    "deleteWithHistory": "All its transactions, transfers with other accounts, recurring payments and its budget will be deleted too. Other balances will be recalculated. To keep the history, archive the account instead.",
+    "deleteWithHistory": "All its transactions, transfers with other accounts, recurring payments and its budget will be deleted too. Other balances will be recalculated. Debt records will stay. To keep the history, archive the account instead.",
     "deleteConfirm": "Delete",
     "deleteCancel": "Cancel",
     "deleteFailed": "Could not delete the account",
@@ -441,7 +453,8 @@
     "detailsOriginal": "Amount in original currency",
     "detailsNoNote": "None",
     "categoriesAll": "All categories",
-    "categoriesLess": "Show less"
+    "categoriesLess": "Show less",
+    "debt": "Debt"
   },
   "recurring": {
     "title": "Recurring",
@@ -627,11 +640,102 @@
       "body": "The link was sent to {{email}} — in development it is printed to the API log."
     },
     "title": "Notifications",
-    "empty": "No notifications yet."
+    "empty": "No notifications yet.",
+    "debt_due_theirs": {
+      "title": "A debt is due",
+      "body": "{{name}}: {{amount}} should be paid back to you by {{date}}."
+    },
+    "debt_due_mine": {
+      "title": "Time to pay back a debt",
+      "body": "{{name}}: you should pay back {{amount}} by {{date}}."
+    }
   },
   "shell": {
     "search": "Search transactions",
     "newTransaction": "Transaction",
     "newTransactionAria": "New transaction"
+  },
+  "debts": {
+    "title": "Debts",
+    "add": "Debt",
+    "theirs": "Owed to you",
+    "mine": "You owe",
+    "people_one": "{{count}} person",
+    "people_other": "{{count}} people",
+    "empty": "No debts. People you lent to or borrowed from will appear here: this money counts as neither income nor expense.",
+    "allClosed": "All debts are settled.",
+    "loadFailed": "Could not load debts",
+    "missing": "No rate for {{currencies}}: those debts are not in the totals.",
+    "showClosed": "Settled: {{count}}",
+    "hideClosed": "Hide settled",
+    "closed": "Settled",
+    "noDue": "No due date",
+    "due": "Due {{date}}",
+    "overdue": "Was due {{date}}",
+    "progress": "{{paid}} of {{total}} paid back",
+    "history": "History",
+    "close": "Close the card",
+    "edit": "Edit the name and due date",
+    "editTitle": "Debt",
+    "name": "Name",
+    "person": "Person",
+    "dueOn": "Pay back by",
+    "dueHint": "You will get a notification on this day",
+    "saved": "Debt saved",
+    "delete": "Delete the debt",
+    "deleted": "Debt deleted",
+    "deleteText": "All its records and the expenses this person paid for you will be deleted too. Your account balances will be recalculated.",
+    "action": "What happened",
+    "do_lend": "Lend",
+    "do_borrow": "Borrow",
+    "do_returned": "Paid back to me",
+    "do_repaid": "Pay back",
+    "leaves": "money goes out",
+    "comes": "money comes in",
+    "lendMore": "Lend",
+    "borrowMore": "Borrow more",
+    "who_lend": "To whom",
+    "who_borrow": "From whom",
+    "who_returned": "Who paid back",
+    "who_repaid": "Whom you pay back",
+    "newPerson": "+ New",
+    "nobodyTheirs": "Nobody owes you right now.",
+    "nobodyMine": "You owe nobody right now.",
+    "fromAccount": "From account",
+    "toAccount": "To account",
+    "noAccountOption": "No account",
+    "noAccountHint": "Account balances will not change: use this for an old debt or untracked money.",
+    "noAccount": "no account",
+    "accountSpent": "Charged to the account, {{currency}}",
+    "accountGot": "Received on the account, {{currency}}",
+    "afterTheirs": "you will be owed {{amount}}",
+    "afterMine": "you will owe {{amount}}",
+    "afterClosed": "the debt will be settled",
+    "notInReports": "Counts as neither income nor expense.",
+    "tooMuch": "That is more than the remaining debt: {{amount}}.",
+    "entry_lend": "Lent",
+    "entry_borrow": "Borrowed",
+    "entry_returned": "Paid back to me",
+    "entry_repaid": "Paid back",
+    "entry_covered": "Paid for me",
+    "entry_forgiven": "Remainder forgiven",
+    "entryDelete": "Delete the record",
+    "entryAsk": "Delete the record?",
+    "entryDeleted": "Record deleted",
+    "deleteEntryHint": "The record is deleted as a whole — from the account and from the debt. It cannot be edited: delete it and create a new one.",
+    "forgive": "Forgive the rest",
+    "forgiveTitle": "Forgive the rest",
+    "forgiveText": "The debt will be settled and {{amount}} recorded as an expense: this money is not coming back.",
+    "forgiveSubmit": "Forgive",
+    "forgiveMine": "I was forgiven",
+    "forgiveMineTitle": "My debt was forgiven",
+    "forgiveMineText": "The debt will be settled and {{amount}} recorded as income: you no longer have to pay it back.",
+    "forgiveMineSubmit": "Settle the debt",
+    "forgiven": "Debt settled",
+    "forgivenLocked": "This is a forgiven remainder, its amount cannot be changed.",
+    "paidWith": "Paid by",
+    "paidForMe": "Someone paid for me",
+    "newPayer": "Someone else…",
+    "paidForMeHint": "Account balances will not change: the expense goes to reports and you will owe it."
   }
 }

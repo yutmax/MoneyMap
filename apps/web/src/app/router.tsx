@@ -39,6 +39,7 @@ const ProfilePage = page(loaders.profile, 'ProfilePage');
 const CategoriesPage = page(() => import('@/pages/categories'), 'CategoriesPage');
 const RecurringPage = page(() => import('@/pages/recurring'), 'RecurringPage');
 const ReconciliationPage = page(() => import('@/pages/reconciliation'), 'ReconciliationPage');
+const DebtsPage = page(() => import('@/pages/debts'), 'DebtsPage');
 const ConverterPage = page(() => import('@/pages/converter'), 'ConverterPage');
 const SessionsPage = page(() => import('@/pages/sessions'), 'SessionsPage');
 const NotificationsPage = page(() => import('@/pages/notifications'), 'NotificationsPage');
@@ -101,6 +102,7 @@ export function Router() {
                     <Route path={ROUTES.categories} element={<CategoriesPage />} />
                     <Route path={ROUTES.recurring} element={<RecurringPage />} />
                     <Route path={ROUTES.reconciliation} element={<ReconciliationPage />} />
+                    <Route path={ROUTES.debts} element={<DebtsPage />} />
                     <Route path={ROUTES.reports} element={<ReportsPage />} />
                     <Route path={ROUTES.converter} element={<ConverterPage />} />
                     <Route path={ROUTES.sessions} element={<SessionsPage />} />

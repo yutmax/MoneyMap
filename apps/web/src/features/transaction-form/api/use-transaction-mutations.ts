@@ -5,16 +5,17 @@ import type {
   UpdateTransactionInput,
 } from '@moneymap/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { accountKeys } from '@/entities/account';
-import { transactionKeys } from '@/entities/transaction';
 import { api } from '@/shared/api';
 
-/** Операция меняет баланс счёта, поэтому список счетов устаревает вместе со списком операций. */
+/**
+ * Операция меняет остаток счёта, сводный баланс, отчёты и долги, поэтому
+ * сбрасывается весь кеш: перечень ключей уже однажды разошёлся с тем, что от
+ * операции зависит.
+ */
 function useLedgerInvalidation() {
   const queryClient = useQueryClient();
   return () => {
-    void queryClient.invalidateQueries({ queryKey: transactionKeys.all });
-    void queryClient.invalidateQueries({ queryKey: accountKeys.list });
+    void queryClient.invalidateQueries();
   };
 }
 

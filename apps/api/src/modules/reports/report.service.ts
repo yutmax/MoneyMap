@@ -184,7 +184,10 @@ export async function summaryReport(
     .select({
       income: sql<string>`round(coalesce(sum(${amount}) filter (where ${transactions.kind} = 'income'), 0), 18)`,
       expense: sql<string>`round(coalesce(sum(${amount}) filter (where ${transactions.kind} = 'expense'), 0), 18)`,
-      count: sql<number>`count(*)::int`,
+      // Нога перевода на стороне долга операцией не считается: в ленте её нет.
+      count: sql<number>`(count(*) filter (
+        where ${accounts.type} <> 'debt' or ${transactions.kind} <> 'transfer'
+      ))::int`,
     })
     .from(transactions)
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))

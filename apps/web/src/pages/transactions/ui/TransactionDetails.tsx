@@ -33,13 +33,15 @@ export function TransactionDetails({ transaction, onEdit, onClose }: Transaction
 
   const categoryIcon = categories.data?.find((c) => c.id === transaction.categoryId)?.icon;
   const icon: IconName = transfer
-    ? 'transactions'
+    ? transaction.debt
+      ? 'debt'
+      : 'transactions'
     : categoryIcon && isIconName(categoryIcon)
       ? categoryIcon
       : 'circle-ellipsis';
 
   const title = transfer
-    ? t('transactions.transfer')
+    ? (transaction.debt?.name ?? t('transactions.transfer'))
     : (categoryNameOrNull(t, transaction.categoryKey) ?? t('transactions.noCategory'));
 
   const tile = transfer
@@ -66,7 +68,11 @@ export function TransactionDetails({ transaction, onEdit, onClose }: Transaction
         </span>
         <div className={styles.leadText}>
           <p className={styles.title}>{title}</p>
-          <p className={styles.kind}>{t(`transactions.${transaction.kind}`)}</p>
+          <p className={styles.kind}>
+            {transaction.debt
+              ? t(`debts.entry_${transaction.debt.action}`)
+              : t(`transactions.${transaction.kind}`)}
+          </p>
         </div>
       </div>
 
@@ -86,7 +92,15 @@ export function TransactionDetails({ transaction, onEdit, onClose }: Transaction
           <dd>{formatDate(transaction.occurredOn, locale)}</dd>
         </div>
         <div className={styles.field}>
-          <dt>{t('transactions.account')}</dt>
+          <dt>
+            {t(
+              transfer || !transaction.debt
+                ? 'transactions.account'
+                : transaction.debt.action === 'covered'
+                  ? 'debts.paidWith'
+                  : 'debts.person',
+            )}
+          </dt>
           <dd>
             {transaction.accountName} · {transaction.accountCurrency}
           </dd>

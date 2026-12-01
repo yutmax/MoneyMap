@@ -6,6 +6,7 @@ import { useMe } from '@/entities/user';
 import { useT } from '@/shared/i18n';
 import { cx, lazyPage } from '@/shared/lib';
 import { Icon, Select, Spinner } from '@/shared/ui';
+import { DebtsStrip } from './DebtsStrip.tsx';
 import styles from './TotalBalance.module.scss';
 
 /**
@@ -113,6 +114,8 @@ export function TotalBalance() {
               </span>
             )}
           </div>
+
+          <DebtsStrip />
 
           {data && data.stale.length > 0 && (
             <p className={styles.note}>

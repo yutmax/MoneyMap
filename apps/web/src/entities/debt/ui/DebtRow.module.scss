@@ -1,0 +1,65 @@
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--space-xs);
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: rem(60);
+  padding: var(--space-2xs) var(--space-xs);
+  color: inherit;
+  text-align: start;
+  border-radius: var(--radius-m);
+
+  @include transition(background-color);
+  @include focus-ring($offset: -2px);
+
+  @include hover {
+    background-color: var(--c-surface-hover);
+  }
+}
+
+.selected {
+  background-color: var(--c-surface-raised);
+}
+
+.info {
+  display: grid;
+  row-gap: rem(1);
+  min-inline-size: 0;
+}
+
+.name {
+  font-weight: var(--weight-medium);
+
+  @include clamp-lines(1);
+}
+
+.due {
+  font-size: var(--step--2);
+  color: var(--c-text-faint);
+
+  @include clamp-lines(1);
+}
+
+.overdue {
+  color: var(--c-warning);
+}
+
+.amount {
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+
+  @include tabular-numbers;
+}
+
+.theirs {
+  color: var(--c-income);
+}
+
+.mine {
+  color: var(--c-expense);
+}
+
+.closed {
+  color: var(--c-text-faint);
+}

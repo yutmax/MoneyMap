@@ -12,6 +12,7 @@ export const ROUTES = {
   categories: '/categories',
   recurring: '/recurring',
   reconciliation: '/reconciliation',
+  debts: '/debts',
   reports: '/reports',
   converter: '/converter',
   login: '/login',

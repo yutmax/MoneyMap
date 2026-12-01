@@ -55,9 +55,12 @@ export function TransactionList({
   /**
    * Итог дня — только когда все его операции в одной валюте: складывать
    * доллары с евро без курса нельзя, а курс дня здесь взять неоткуда.
-   * Переводы в сумму входят обеими половинами и гасят друг друга.
+   * Переводы в сумму входят обеими половинами и гасят друг друга. У записи о
+   * долге половина в ленте одна, поэтому она в итог не входит: это не трата и
+   * не доход.
    */
-  const dayTotal = (items: TransactionResponse[]): string | null => {
+  const dayTotal = (all: TransactionResponse[]): string | null => {
+    const items = all.filter((item) => !(item.debt && item.kind === 'transfer'));
     const code = items[0]?.accountCurrency;
     if (!code || items.some((item) => item.accountCurrency !== code)) return null;
     const meta = currencies.data?.find((item) => item.code === code);

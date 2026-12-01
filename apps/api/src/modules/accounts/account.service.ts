@@ -1,5 +1,5 @@
 import type { AccountResponse, CreateAccountInput, UpdateAccountInput } from '@moneymap/shared';
-import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../../db/index.ts';
 import {
   accounts,
@@ -100,11 +100,17 @@ const selection = {
   createdAt: accounts.createdAt,
 };
 
+/**
+ * Долги лежат в той же таблице, но счетами для человека не являются (§8.12):
+ * ни показать, ни изменить, ни удалить их отсюда нельзя.
+ */
+const notDebt = ne(accounts.type, 'debt');
+
 export async function listAccounts(db: Db, scope: Scope): Promise<AccountResponse[]> {
   const rows = await db
     .select(selection)
     .from(accounts)
-    .where(scope.own(accounts))
+    .where(scope.own(accounts, notDebt))
     .orderBy(asc(accounts.isArchived), asc(accounts.sortOrder), asc(accounts.createdAt));
 
   return rows.map((row) => toResponse(row as unknown as AccountRow));
@@ -114,7 +120,7 @@ export async function getAccount(db: Db, scope: Scope, id: string): Promise<Acco
   const [row] = await db
     .select(selection)
     .from(accounts)
-    .where(scope.own(accounts, eq(accounts.id, id)))
+    .where(scope.own(accounts, notDebt, eq(accounts.id, id)))
     .limit(1);
 
   if (!row) throw notFound('errors.accountNotFound');
@@ -156,7 +162,7 @@ export async function updateAccount(
   const [updated] = await db
     .update(accounts)
     .set({ ...input, updatedAt: new Date() })
-    .where(scope.own(accounts, eq(accounts.id, id)))
+    .where(scope.own(accounts, notDebt, eq(accounts.id, id)))
     .returning({ id: accounts.id });
 
   if (!updated) throw notFound('errors.accountNotFound');
@@ -174,7 +180,9 @@ export async function updateAccount(
  * Всё мягко и в одной транзакции:
  *  - операции счёта — вместе со второй ногой каждого перевода. Половина
  *    перевода на другом счёте была бы движением денег ниоткуда — то же
- *    правило, что при удалении одной операции;
+ *    правило, что при удалении одной операции. Исключение — записи о долгах:
+ *    карту закрыли, а должны по-прежнему столько же, поэтому у долга остаётся
+ *    его нога, как если бы деньги прошли мимо счетов (§8.12);
  *  - регулярные правила счёта — им больше некуда списывать, а ожидающие
  *    подтверждения срабатывания снимаются;
  *  - лимит по счёту — бюджет на несуществующий счёт показывать негде.
@@ -183,7 +191,7 @@ export async function deleteAccount(db: Db, scope: Scope, id: string): Promise<v
   const [row] = await db
     .select({ id: accounts.id })
     .from(accounts)
-    .where(scope.own(accounts, eq(accounts.id, id)))
+    .where(scope.own(accounts, notDebt, eq(accounts.id, id)))
     .limit(1);
 
   if (!row) throw notFound('errors.accountNotFound');
@@ -212,7 +220,10 @@ export async function deleteAccount(db: Db, scope: Scope, id: string): Promise<v
         scope.own(
           transactions,
           groupIds.length > 0
-            ? or(eq(transactions.accountId, id), inArray(transactions.transferGroupId, groupIds))
+            ? or(
+                eq(transactions.accountId, id),
+                and(inArray(transactions.transferGroupId, groupIds), isNull(transactions.debtId)),
+              )
             : eq(transactions.accountId, id),
         ),
       );

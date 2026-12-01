@@ -1,8 +1,9 @@
+import { useMoney } from '@/entities/currency';
 import { useNotifications } from '@/entities/reconciliation';
 import { useMe } from '@/entities/user';
 import { useMarkNotificationRead } from '@/features/reconciliation';
 import { useT } from '@/shared/i18n';
-import { cx, formatDateTime } from '@/shared/lib';
+import { cx, formatDate, formatDateTime } from '@/shared/lib';
 import { Button, Spinner } from '@/shared/ui';
 import styles from './NotificationsPage.module.scss';
 
@@ -23,6 +24,7 @@ import styles from './NotificationsPage.module.scss';
 export function NotificationsPage() {
   const { t, locale } = useT();
   const { user } = useMe();
+  const money = useMoney();
   const notifications = useNotifications();
   const markRead = useMarkNotificationRead();
 
@@ -57,6 +59,13 @@ export function NotificationsPage() {
                 <p className={styles.body}>
                   {t(`notifications.${item.kind}.body`, {
                     when: String(item.payload.asOf ?? ''),
+                    ...(item.payload.dueOn
+                      ? {
+                          name: String(item.payload.name),
+                          date: formatDate(String(item.payload.dueOn), locale),
+                          amount: money(String(item.payload.amount), String(item.payload.currency)),
+                        }
+                      : {}),
                   })}
                 </p>
                 <p className={styles.when}>{formatDateTime(item.createdAt, locale)}</p>

@@ -11,7 +11,7 @@ import {
   type UpcomingOccurrence,
   type UpdateRecurringRuleInput,
 } from '@moneymap/shared';
-import { and, asc, eq, gte, isNull, lte } from 'drizzle-orm';
+import { and, asc, eq, gte, isNull, lte, ne } from 'drizzle-orm';
 import type { Db } from '../../db/index.ts';
 import {
   accounts,
@@ -145,7 +145,7 @@ async function loadAccount(db: Db, scope: Scope, accountId: string) {
       isArchived: accounts.isArchived,
     })
     .from(accounts)
-    .where(scope.own(accounts, eq(accounts.id, accountId)))
+    .where(scope.own(accounts, eq(accounts.id, accountId), ne(accounts.type, 'debt')))
     .limit(1);
 
   if (!account) throw notFound('errors.accountNotFound');
