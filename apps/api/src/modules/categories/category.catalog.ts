@@ -23,6 +23,12 @@ export interface DefaultCategory {
   kind: 'income' | 'expense';
   /** Имя из карты ICONS на фронтенде, не имя компонента lucide. */
   icon: string;
+  /**
+   * Место в списке, если категорию добавили между соседями после выпуска.
+   * Без него место считается по позиции в массиве, и вставка в середину
+   * сдвинула бы порядок у всех, кто завёл категории раньше.
+   */
+  sortOrder?: number;
 }
 
 /**
@@ -42,6 +48,8 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
 
   { key: 'groceries', kind: 'expense', icon: 'shopping-cart' },
   { key: 'eatingOut', kind: 'expense', icon: 'utensils' },
+  // Добавлена после выпуска: между кафе и транспортом, не сдвигая их.
+  { key: 'tips', kind: 'expense', icon: 'hand-heart', sortOrder: 85 },
   { key: 'transport', kind: 'expense', icon: 'bus' },
   { key: 'car', kind: 'expense', icon: 'car' },
   { key: 'housing', kind: 'expense', icon: 'housing' },
@@ -68,7 +76,11 @@ const BY_KEY = new Map(DEFAULT_CATEGORIES.map((item) => [item.key, item]));
  * можно было, не переписывая порядок у остальных.
  */
 export function defaultSortOrder(key: string): number {
-  const index = DEFAULT_CATEGORIES.findIndex((item) => item.key === key);
+  const own = BY_KEY.get(key)?.sortOrder;
+  if (own !== undefined) return own;
+  const index = DEFAULT_CATEGORIES.filter((item) => item.sortOrder === undefined).findIndex(
+    (item) => item.key === key,
+  );
   return (index + 1) * 10;
 }
 

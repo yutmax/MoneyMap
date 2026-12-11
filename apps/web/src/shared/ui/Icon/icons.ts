@@ -24,6 +24,7 @@ import {
   Gift,
   GraduationCap,
   HandCoins,
+  HandHeart,
   HeartPulse,
   House,
   KeyRound,
@@ -157,6 +158,7 @@ export const ICONS = {
   'paw-print': PawPrint,
   repeat: Repeat,
   'party-popper': PartyPopper,
+  'hand-heart': HandHeart,
   landmark: Landmark,
 } satisfies Record<string, LucideIcon>;
 

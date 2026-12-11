@@ -190,16 +190,21 @@ export function TransactionFormModal({ transaction, debt, onClose }: Transaction
 
   /**
    * Плитки категорий свёрнуты до двух рядов: девятнадцать категорий расходов
-   * целиком — это четыре ряда значков между суммой и кнопкой. В ряду четыре
-   * плитки на телефоне и пять на широком экране (как в стилях), порог — два
-   * ряда. Лента с прокруткой вбок здесь
+   * целиком — это четыре ряда значков между суммой и кнопкой. В ряду три,
+   * четыре или пять плиток в зависимости от ширины (как в стилях), порог —
+   * два ряда. Лента с прокруткой вбок здесь
    * не годится: мышью её не прокрутить, и обрезанная краем плитка выглядит
    * ошибкой, а не приглашением листать.
    *
    * Если выбранная категория оказалась бы в скрытой части (правка старой
    * операции), сетка открывается сразу: выбор должен быть виден.
    */
-  const FOLD = (window.matchMedia('(width >= 30rem)').matches ? 5 : 4) * 2;
+  const columns = window.matchMedia('(width >= 30rem)').matches
+    ? 5
+    : window.matchMedia('(width >= 22.5rem)').matches
+      ? 4
+      : 3;
+  const FOLD = columns * 2;
   const canCollapse = categoryOptions.length > FOLD;
   const selectedHidden = categoryOptions.findIndex((c) => c.id === categoryId) >= FOLD;
   const collapsed = canCollapse && !allCategories && !selectedHidden;

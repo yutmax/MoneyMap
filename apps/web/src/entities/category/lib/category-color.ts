@@ -15,8 +15,12 @@ const NEUTRAL = 'var(--c-text-muted)';
  *
  * Цвет, выбранный человеком, сильнее выведенного. Доходы — цветом дохода:
  * их мало, и отличать зарплату от подработки оттенком незачем. Расходам
- * шаг палитры назначается по порядку категории в каталоге; палитра короче
- * каталога, поэтому цвета повторяются — различает их значок и подпись.
+ * шаг палитры назначается по месту в каталоге; палитра короче каталога,
+ * поэтому цвета повторяются — различает их значок и подпись.
+ *
+ * Место считается десятками sortOrder, а не номером в списке: категории
+ * каталога стоят через десять, и добавленная позже между двумя соседями
+ * (sortOrder 85) берёт цвет соседа слева, а не перекрашивает всех после себя.
  */
 export function categoryColor(
   categoryId: string | null | undefined,
@@ -29,12 +33,10 @@ export function categoryColor(
   if (category.color) return category.color;
   if (category.kind === 'income') return 'var(--c-income)';
 
-  const index = categories
-    .filter((item) => item.kind === 'expense')
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .findIndex((item) => item.id === category.id);
+  const slot = (item: CategoryResponse) => Math.floor(item.sortOrder / 10);
+  const first = Math.min(...categories.filter((item) => item.kind === 'expense').map(slot));
 
-  return seriesColor(Math.max(index, 0));
+  return seriesColor(Math.max(slot(category) - first, 0));
 }
 
 /** Тот же расчёт, привязанный к загруженному каталогу. */
